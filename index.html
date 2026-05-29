@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OpenCode Go 三大 Agent 模型比較</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reset.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/theme/night.css" />
+  <script src="https://cdn.jsdelivr.net/npm/wordcloud@1.2.2/src/wordcloud2.min.js"></script>
+  <style>
+    :root {
+      --accent:  #e8643a;
+      --accent2: #4fc3f7;
+      --success: #81c784;
+      --warn:    #ffb74d;
+    }
+    .reveal {
+      font-family: 'Segoe UI', 'Noto Sans TC', sans-serif;
+    }
+    .reveal h1, .reveal h2, .reveal h3 {
+      font-family: 'Segoe UI', 'Noto Sans TC', sans-serif;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+    .reveal h1 { font-size: 2.2em; }
+    .reveal h2 { font-size: 1.5em; color: var(--accent2); }
+    .reveal .progress { color: var(--accent); }
+    .reveal .fragment { opacity: 0.2; }
+    .reveal .fragment.visible { opacity: 1; }
+    .reveal .slides section { padding: 0.5em; }
+
+    .title-slide { text-align: center; }
+    .title-slide .tag {
+      display: inline-block; background: var(--accent); color: #fff;
+      padding: 4px 14px; border-radius: 20px; font-size: 0.55em;
+      letter-spacing: 0.08em; margin-bottom: 0.8em; font-weight: 600;
+    }
+    .title-slide .subtitle { font-size: 0.75em; color: #aaa; margin-top: 0.5em; }
+    .title-slide .author { margin-top: 2em; font-size: 0.5em; color: #888; }
+
+    .stat-row { display: flex; gap: 20px; justify-content: center; margin-top: 1em; }
+    .stat-card {
+      background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.15);
+      border-radius: 12px; padding: 20px 26px; text-align: center; flex: 1;
+    }
+    .stat-card .num { font-size: 1.8em; font-weight: 800; color: var(--accent); line-height: 1; }
+    .stat-card .label { font-size: 0.42em; color: #ccc; margin-top: 6px; }
+
+    .adv-grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; margin-top: 0.6em; }
+    .adv-card {
+      background: rgba(255,255,255,0.05); border-top: 4px solid var(--accent2);
+      border-radius: 8px; padding: 16px; text-align: center;
+    }
+    .adv-card .adv-icon { font-size: 2.2em; margin-bottom: 8px; }
+    .adv-card .adv-title { font-size: 0.5em; font-weight: 700; color: var(--accent2); margin-bottom: 6px; }
+    .adv-card .adv-desc { font-size: 0.4em; color: #bbb; line-height: 1.6; }
+
+    .spec-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; margin-top: 0.6em; }
+    .spec-col {
+      background: rgba(255,255,255,0.05); border-radius: 12px; padding: 14px;
+      border-top: 3px solid var(--accent2); text-align: center;
+    }
+    .spec-col .name { font-size: 0.55em; font-weight: 700; margin-bottom: 10px; }
+    .spec-col .spec-row { font-size: 0.4em; padding: 5px 0; border-bottom: 1px solid rgba(255,255,255,0.06); color: #ccc; }
+    .spec-col .spec-row:last-child { border-bottom: none; }
+    .spec-col .spec-row .val { color: #fff; font-weight: 600; }
+    .spec-col.flash { border-top-color: var(--success); }
+    .spec-col.pro   { border-top-color: var(--accent); }
+    .spec-col.kimi  { border-top-color: var(--accent2); }
+
+    .vs-grid { display: grid; grid-template-columns: 1fr 50px 1fr; gap: 0; align-items: start; margin-top: 0.6em; }
+    .vs-col { background: rgba(255,255,255,0.05); border-radius: 12px; padding: 18px; }
+    .vs-col.left-col  { border-top: 3px solid var(--accent2); }
+    .vs-col.right-col { border-top: 3px solid var(--warn); }
+    .vs-label { font-size: 0.7em; font-weight: 700; margin-bottom: 10px; letter-spacing: 0.05em; }
+    .vs-label.left  { color: var(--accent2); }
+    .vs-label.right { color: var(--warn); }
+    .vs-center { display: flex; align-items: center; justify-content: center; font-size: 1.4em; font-weight: 900; color: #555; }
+    .vs-col ul { font-size: 0.42em; list-style: none; padding: 0; margin: 0; }
+    .vs-col ul li { padding: 5px 0; border-bottom: 1px solid rgba(255,255,255,0.06); }
+    .vs-col ul li:last-child { border-bottom: none; }
+    .vs-col ul li::before { content: "✦ "; opacity: 0.5; }
+
+    .matrix-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; margin-top: 0.8em; }
+    .matrix-card {
+      border-radius: 10px; padding: 16px; font-size: 0.44em; text-align: center;
+    }
+    .matrix-card .mc-icon { font-size: 2em; margin-bottom: 6px; }
+    .matrix-card .mc-title { font-size: 1.2em; font-weight: 700; margin-bottom: 6px; }
+    .matrix-card .mc-desc { color: #bbb; line-height: 1.7; }
+    .matrix-card.cost   { background: rgba(129,199,132,0.12); border: 1px solid rgba(129,199,132,0.35); }
+    .matrix-card.quality { background: rgba(232,100,58,0.12); border: 1px solid rgba(232,100,58,0.35); }
+    .matrix-card.agent  { background: rgba(79,195,247,0.12); border: 1px solid rgba(79,195,247,0.35); }
+    .matrix-card.cost   .mc-title { color: var(--success); }
+    .matrix-card.quality .mc-title { color: var(--accent); }
+    .matrix-card.agent  .mc-title { color: var(--accent2); }
+
+    .end-slide { text-align: center; }
+    .end-slide .big { font-size: 3em; margin-bottom: 0.2em; }
+    .end-slide .tagline { font-size: 0.65em; color: #aaa; }
+
+    .viz-container {
+      position: relative; height: 350px; border-radius: 12px; overflow: hidden;
+      border: 1px solid rgba(255,255,255,0.1);
+    }
+    .viz-side {
+      position: absolute; inset: 0; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; padding: 20px;
+    }
+    .viz-side h3 { font-size: 0.6em; margin-bottom: 0.3em; }
+    .viz-side .price { font-size: 1.8em; font-weight: 800; }
+    .viz-side .per { font-size: 0.4em; color: #aaa; margin-top: 4px; }
+    .viz-side ul { font-size: 0.35em; list-style: none; padding: 0; color: #ccc; line-height: 2; }
+    .viz-side ul li::before { content: "▸ "; opacity: 0.5; }
+    #viz-left { background: linear-gradient(135deg, rgba(129,199,132,0.15), rgba(129,199,132,0.05)); }
+    #viz-right { background: linear-gradient(135deg, rgba(232,100,58,0.15), rgba(232,100,58,0.05)); }
+    #viz-after {
+      position: absolute; inset: 0;
+      clip-path: inset(0 100% 0 0);
+    }
+    #viz-divider {
+      position: absolute; top: 0; left: 0; width: 3px; height: 100%;
+      background: linear-gradient(to bottom, transparent, var(--accent2), transparent);
+      box-shadow: 0 0 12px var(--accent2); pointer-events: none; z-index: 2;
+    }
+    #viz-slider {
+      position: absolute; bottom: 16px; left: 10%; width: 80%; z-index: 3;
+      -webkit-appearance: none; appearance: none; height: 4px;
+      background: rgba(255,255,255,0.2); border-radius: 2px; outline: none;
+    }
+    #viz-slider::-webkit-slider-thumb {
+      -webkit-appearance: none; appearance: none; width: 20px; height: 20px;
+      background: var(--accent2); border-radius: 50%; cursor: pointer;
+      box-shadow: 0 0 16px rgba(79,195,247,0.6);
+    }
+
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.6; } }
+    .live-badge {
+      display: inline-block; background: #ff4757; color: #fff;
+      padding: 2px 7px; border-radius: 10px; font-size: 0.55em;
+      animation: pulse 1.5s infinite; vertical-align: middle; margin-left: 6px;
+    }
+
+    .highlight-flash { color: var(--success); font-weight: 700; }
+    .highlight-pro   { color: var(--accent); font-weight: 700; }
+    .highlight-kimi  { color: var(--accent2); font-weight: 700; }
+  </style>
+</head>
+<body>
+<div class="reveal">
+  <div class="slides">
+
+    <!-- 1. 封面 -->
+    <section data-background-image="images/cover_bg.png"
+             data-background-opacity="0.35"
+             data-background-size="cover">
+      <div class="title-slide">
+        <div class="tag">2026 · OpenCode Go 方案</div>
+        <h1>三大 Agent 模型<br>場景比較</h1>
+        <h2 style="color:var(--accent); margin-top:0.2em;">DeepSeek V4 Flash · V4 Pro · Kimi K2.6</h2>
+        <p class="subtitle">如何在 OpenCode 的 Go 方案中選擇最適合的模型</p>
+        <p class="author">基於公開 Benchmark 與生產實戰經驗</p>
+      </div>
+    </section>
+
+    <!-- 2. 破冰：文字雲 -->
+    <section id="slide-wordcloud" data-background-gradient="linear-gradient(135deg, #0d1117, #1a1a2e)">
+      <h2 style="font-size:1.1em; margin-bottom:0.4em;">你目前用哪個模型寫程式？</h2>
+      <div style="display:grid; grid-template-columns:240px 1fr; gap:14px; height:440px;">
+        <div style="display:flex; flex-direction:column; gap:10px;">
+          <div style="background:rgba(255,255,255,0.06); border-radius:10px; padding:14px;">
+            <div style="font-size:0.38em; color:var(--accent2); font-weight:700; margin-bottom:8px;">輸入你的答案</div>
+            <input id="wc-input" type="text" placeholder="例如：Claude Sonnet…" maxlength="20"
+              style="width:100%; padding:8px 12px; border-radius:8px; border:1px solid rgba(79,195,247,0.3);
+                     background:rgba(255,255,255,0.08); color:#fff; font-size:13px;
+                     box-sizing:border-box; font-family:inherit; outline:none;" />
+            <button id="wc-btn"
+              style="width:100%; margin-top:8px; padding:9px; background:var(--accent2); color:#0d1117;
+                     border:none; border-radius:8px; font-weight:700; font-size:13px; cursor:pointer;">
+              送出 ↵
+            </button>
+          </div>
+          <div style="background:rgba(255,255,255,0.06); border-radius:10px; padding:14px; flex:1; overflow:hidden; display:flex; flex-direction:column;">
+            <div style="font-size:0.38em; color:var(--accent2); font-weight:700; margin-bottom:8px;">
+              熱門答案 <span class="live-badge">LIVE</span>
+            </div>
+            <div id="wc-list" style="font-size:0.34em; overflow-y:auto; flex:1; color:#ccc;"></div>
+            <div style="margin-top:8px; font-size:0.32em; color:#666; border-top:1px solid rgba(255,255,255,0.08); padding-top:6px;">
+              總提交：<span id="wc-total" style="color:var(--accent); font-weight:700;">0</span>
+              不同答案：<span id="wc-unique" style="color:var(--accent2); font-weight:700;">0</span>
+            </div>
+          </div>
+        </div>
+        <div style="background:rgba(255,255,255,0.04); border-radius:12px; overflow:hidden; position:relative; border:1px solid rgba(255,255,255,0.07);">
+          <canvas id="wc-canvas" style="width:100%; height:100%; display:block;"></canvas>
+          <div id="wc-empty" style="position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); color:#444; font-size:0.42em; text-align:center; pointer-events:none; line-height:2;">
+            輸入第一個答案<br>文字雲就會出現 ✨
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. OpenCode Go 方案介紹 -->
+    <section data-background-gradient="linear-gradient(135deg, #0d1117, #1a1a2e)">
+      <h2>OpenCode Go 是什麼？</h2>
+      <div style="margin-top:0.6em;">
+        <div class="stat-row">
+          <div class="stat-card">
+            <div class="num">$10</div>
+            <div class="label">月費（首月 $5）</div>
+          </div>
+          <div class="stat-card">
+            <div class="num">14+</div>
+            <div class="label">精選開源模型</div>
+          </div>
+          <div class="stat-card">
+            <div class="num">$60</div>
+            <div class="label">月等值額度</div>
+          </div>
+        </div>
+        <div style="text-align:left; margin-top:0.8em; font-size:0.48em; color:#ccc; line-height:1.8; padding:0 1em;">
+          <p>🔹 <strong>Go 方案</strong>是 OpenCode 官方低價訂閱，<span class="highlight-kimi">$10/月</span> 即可使用多款頂尖開源模型</p>
+          <p>🔹 內建 <span class="highlight-flash">DeepSeek V4 Flash</span>、<span class="highlight-pro">V4 Pro</span>、<span class="highlight-kimi">Kimi K2.6</span> 等高階模型</p>
+          <p>🔹 美國 / 歐盟 / 新加坡多節點部署，全球低延遲</p>
+          <p>🔹 一台 Terminal 搞定多供應商，無 Vendor Lock-in</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. 三模型基本規格 -->
+    <section data-background-gradient="linear-gradient(135deg, #0d1117, #1a1a2e)">
+      <h2>三模型基本規格</h2>
+      <div class="spec-grid">
+        <div class="spec-col flash">
+          <div class="name" style="color:var(--success);">V4 Flash</div>
+          <div class="spec-row">總參數 <span class="val">284B</span></div>
+          <div class="spec-row">活躍參數 <span class="val">13B</span></div>
+          <div class="spec-row">脈絡長度 <span class="val">1M</span></div>
+          <div class="spec-row">授權 <span class="val">MIT</span></div>
+          <div class="spec-row">註冊商標 <span class="val">DeepSeek</span></div>
+        </div>
+        <div class="spec-col pro">
+          <div class="name" style="color:var(--accent);">V4 Pro</div>
+          <div class="spec-row">總參數 <span class="val">1.6T</span></div>
+          <div class="spec-row">活躍參數 <span class="val">49B</span></div>
+          <div class="spec-row">脈絡長度 <span class="val">1M</span></div>
+          <div class="spec-row">授權 <span class="val">MIT</span></div>
+          <div class="spec-row">註冊商標 <span class="val">DeepSeek</span></div>
+        </div>
+        <div class="spec-col kimi">
+          <div class="name" style="color:var(--accent2);">Kimi K2.6</div>
+          <div class="spec-row">總參數 <span class="val">1T</span></div>
+          <div class="spec-row">活躍參數 <span class="val">32B</span></div>
+          <div class="spec-row">脈絡長度 <span class="val">256K</span></div>
+          <div class="spec-row">授權 <span class="val">Modified MIT</span></div>
+          <div class="spec-row">註冊商標 <span class="val">Moonshot AI</span></div>
+        </div>
+      </div>
+      <div style="margin-top:0.4em; font-size:0.38em; color:#888; text-align:center;">
+        三模型均採用 MoE 架構，支援 Thinking / Non-Thinking 雙模式
+      </div>
+    </section>
+
+    <!-- 5. 價格與成本 VIZ -->
+    <section data-background-gradient="linear-gradient(135deg, #0d1117, #1a1a2e)">
+      <h2>價格與成本</h2>
+      <p style="font-size:0.42em; color:#aaa; margin-bottom:0.4em;">拉動滑桿比較 Flash → Pro 的成本差距</p>
+      <div class="viz-container">
+        <div id="viz-before" class="viz-side" id="viz-left">
+          <h3 style="color:var(--success);">V4 Flash</h3>
+          <div class="price" style="color:var(--success);">$0.28</div>
+          <div class="per">/ 每百萬輸出 Token</div>
+          <ul>
+            <li>輸入 $0.14 / MTok</li>
+            <li>串流約 150-300 tok/s</li>
+            <li>SWE-Bench 79.0%</li>
+            <li>FLOPs 僅 V3 的 27%</li>
+          </ul>
+        </div>
+        <div id="viz-after">
+          <div class="viz-side" style="background:linear-gradient(135deg, rgba(232,100,58,0.15), rgba(232,100,58,0.05));">
+            <h3 style="color:var(--accent);">V4 Pro</h3>
+            <div class="price" style="color:var(--accent);">$3.48</div>
+            <div class="per">/ 每百萬輸出 Token</div>
+            <ul>
+              <li>輸入 $1.74 / MTok</li>
+              <li>串流約 60-120 tok/s</li>
+              <li>SWE-Bench 80.6%</li>
+              <li>LiveCodeBench 93.5%</li>
+            </ul>
+          </div>
+        </div>
+        <div id="viz-divider"></div>
+        <input id="viz-slider" type="range" min="0" max="100" value="0">
+      </div>
+      <div style="margin-top:0.3em; font-size:0.38em; color:#888; text-align:center;">
+        實際差距：Pro ≈ Flash × 12.4 倍價格，但 Flash@Max ≈ Pro@High 推理
+      </div>
+    </section>
+
+    <!-- 6. 情境①：日常 Tool Calling -->
+    <section data-background-gradient="linear-gradient(135deg, #0d1117, #1a1a2e)">
+      <h2>情境①：日常 Tool Calling + RAG</h2>
+      <div class="adv-grid-3">
+        <div class="adv-card fragment" style="border-top-color:var(--success);">
+          <div class="adv-icon">⚡</div>
+          <div class="adv-title" style="color:var(--success);">最佳選擇：V4 Flash</div>
+          <div class="adv-desc">成本僅 Pro 的 <strong>1/12</strong><br>吞吐量 2-3x 更高<br>簡單工具調用綽綽有餘</div>
+        </div>
+        <div class="adv-card fragment" style="border-top-color:#555;">
+          <div class="adv-icon">💡</div>
+          <div class="adv-title">為什麼？</div>
+          <div class="adv-desc">Flash@Max ≈ Pro@High<br>但 Flash 輸出 $0.28/MTok<br>Pro $3.48/MTok</div>
+        </div>
+        <div class="adv-card fragment" style="border-top-color:var(--warn);">
+          <div class="adv-icon">📊</div>
+          <div class="adv-title" style="color:var(--warn);">適用場景</div>
+          <div class="adv-desc">RAG 文檔嵌入查詢<br>高頻批次處理<br>生產環境省成本</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 7. 情境②：複雜多步推理 -->
+    <section data-background-gradient="linear-gradient(135deg, #0d1117, #1a1a2e)">
+      <h2>情境②：複雜多步推理</h2>
+      <div class="adv-grid-3">
+        <div class="adv-card fragment" style="border-top-color:var(--accent);">
+          <div class="adv-icon">🧠</div>
+          <div class="adv-title" style="color:var(--accent);">最佳選擇：V4 Pro</div>
+          <div class="adv-desc">AIME 85.6 · Codeforces 3206<br>推理深度最強<br>超越 GPT-5.4 編碼 ELO</div>
+        </div>
+        <div class="adv-card fragment" style="border-top-color:#555;">
+          <div class="adv-icon">🎯</div>
+          <div class="adv-title">為什麼？</div>
+          <div class="adv-desc">49B 活躍參數 vs 13B<br>更大的參數池<br>幻覺最少</div>
+        </div>
+        <div class="adv-card fragment" style="border-top-color:var(--warn);">
+          <div class="adv-icon">📊</div>
+          <div class="adv-title" style="color:var(--warn);">適用場景</div>
+          <div class="adv-desc">金融醫療分析<br>全程式碼庫分析<br>多步驟代理流程</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 8. 情境③：長期自主代理 -->
+    <section data-background-gradient="linear-gradient(135deg, #0d1117, #1a1a2e)">
+      <h2>情境③：長期自主代理 + Swarm</h2>
+      <div class="adv-grid-3">
+        <div class="adv-card fragment" style="border-top-color:var(--accent2);">
+          <div class="adv-icon">🐙</div>
+          <div class="adv-title" style="color:var(--accent2);">最佳選擇：Kimi K2.6</div>
+          <div class="adv-desc">300 子代理 · 4000 步驟<br>最長 5 天連續執行<br>業界唯一原生存取</div>
+        </div>
+        <div class="adv-card fragment" style="border-top-color:#555;">
+          <div class="adv-icon">🔮</div>
+          <div class="adv-title">為什麼？</div>
+          <div class="adv-desc">超 12h 不降級<br>每秒 15→193 tok<br>內建 Agent Swarm 框架</div>
+        </div>
+        <div class="adv-card fragment" style="border-top-color:var(--warn);">
+          <div class="adv-icon">📊</div>
+          <div class="adv-title" style="color:var(--warn);">適用場景</div>
+          <div class="adv-desc">24/7 背景監控代理<br>多代理協作任務<br>前端/UI 生成（支援影像）</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 9. 場景選擇矩陣 -->
+    <section data-background-gradient="linear-gradient(135deg, #0d1117, #1a1a2e)">
+      <h2>場景選擇矩陣</h2>
+      <div class="matrix-grid">
+        <div class="matrix-card cost">
+          <div class="mc-icon">💸</div>
+          <div class="mc-title">省錢為王</div>
+          <div class="mc-desc">
+            <span class="highlight-flash">V4 Flash</span><br>
+            成本最低、夠用就好<br>
+            高頻 Tool Calling<br>
+            批次 RAG 檢索<br>
+            生產環境大量部署
+          </div>
+        </div>
+        <div class="matrix-card quality">
+          <div class="mc-icon">🏆</div>
+          <div class="mc-title">品質優先</div>
+          <div class="mc-desc">
+            <span class="highlight-pro">V4 Pro</span><br>
+            推理最強、幻覺最少<br>
+            多步驟複雜推理<br>
+            金融醫療敏感場景<br>
+            LiveCodeBench 93.5%
+          </div>
+        </div>
+        <div class="matrix-card agent">
+          <div class="mc-icon">🤖</div>
+          <div class="mc-title">持久代理</div>
+          <div class="mc-desc">
+            <span class="highlight-kimi">Kimi K2.6</span><br>
+            自主持久、Swarm 並行<br>
+            12h+ 不中斷運行<br>
+            原生多模態輸入<br>
+            300 子代理協作
+          </div>
+        </div>
+      </div>
+      <div style="margin-top:0.5em; font-size:0.38em; color:#888; text-align:center;">
+        也可混用：Plan 用 Pro → Build 用 Flash → Review 用 K2.6
+      </div>
+    </section>
+
+    <!-- 10. 總結 + 行動呼籲 -->
+    <section data-background-image="images/ending_bg.png"
+             data-background-opacity="0.35"
+             data-background-size="cover">
+      <div class="end-slide">
+        <div class="big">
+          <span style="filter:drop-shadow(0 0 24px rgba(79,195,247,0.7)); font-size:1.2em;">🚀</span>
+        </div>
+        <h1 style="color:var(--accent2);">三種場景，三種選擇</h1>
+        <div style="margin-top:0.6em; font-size:0.5em; color:#ccc; line-height:2;">
+          <p><span class="highlight-flash">Flash</span> 省成本 · <span class="highlight-pro">Pro</span> 拼品質 · <span class="highlight-kimi">K2.6</span> 撐持久</p>
+          <p>馬上啟動 OpenCode Go，開始你的 Agent 之旅</p>
+        </div>
+        <p class="tagline" style="margin-top:1.5em;">opencode.ai/go</p>
+      </div>
+    </section>
+
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
+<script>
+  Reveal.initialize({
+    hash: true,
+    transition: 'slide',
+    transitionSpeed: 'default',
+    backgroundTransition: 'fade',
+    center: true,
+    progress: true,
+    controls: true,
+    slideNumber: 'c/t',
+    plugins: []
+  });
+
+  // VIZ slider
+  document.getElementById('viz-slider')?.addEventListener('input', function() {
+    const v = +this.value;
+    document.getElementById('viz-after').style.clipPath = `inset(0 ${100-v}% 0 0)`;
+    document.getElementById('viz-divider').style.left = v + '%';
+  });
+
+  Reveal.on('slidechanged', e => {
+    if (e.currentSlide?.id === 'slide-wordcloud') setTimeout(drawWordCloud, 150);
+  });
+</script>
+
+<!-- Firebase 文字雲 -->
+<script type="module">
+  import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js';
+  import {
+    getFirestore, collection, addDoc, onSnapshot,
+    serverTimestamp, query, orderBy
+  } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js';
+
+  const firebaseConfig = {
+    apiKey: "AIzaSyAPM-nwZuIXkCZt2e72tdt-YE2fb3JD9VM",
+    authDomain: "classtools-f1a92.firebaseapp.com",
+    projectId: "classtools-f1a92",
+    storageBucket: "classtools-f1a92.firebasestorage.app",
+    messagingSenderId: "106344525059",
+    appId: "1:106344525059:web:67194563884327ba068d36"
+  };
+  const app = initializeApp(firebaseConfig);
+  const fdb = getFirestore(app);
+  const wordsRef = collection(fdb, 'go_models_wordcloud');
+
+  const COLORS = ['#4fc3f7','#e8643a','#ffb74d','#81c784','#ce93d8','#80deea','#f48fb1'];
+  let wcData = [];
+
+  window.wcSubmit = async function() {
+    const input = document.getElementById('wc-input');
+    const word = input.value.trim();
+    if (!word) return;
+    const btn = document.getElementById('wc-btn');
+    btn.disabled = true;
+    try {
+      await addDoc(wordsRef, { word, created_at: serverTimestamp() });
+      input.value = '';
+    } catch(e) { console.error(e); }
+    finally { btn.disabled = false; }
+  };
+
+  document.getElementById('wc-input')?.addEventListener('keypress', e => {
+    if (e.key === 'Enter') window.wcSubmit();
+  });
+  document.getElementById('wc-btn')?.addEventListener('click', window.wcSubmit);
+
+  onSnapshot(query(wordsRef, orderBy('created_at', 'asc')), snap => {
+    const words = [];
+    snap.forEach(doc => words.push(doc.data().word));
+    const counts = {};
+    words.forEach(w => counts[w] = (counts[w] || 0) + 1);
+    wcData = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+
+    document.getElementById('wc-total').textContent = words.length;
+    document.getElementById('wc-unique').textContent = wcData.length;
+
+    const listEl = document.getElementById('wc-list');
+    listEl.innerHTML = wcData.slice(0, 12).map(([w, c]) =>
+      `<div style="display:flex;justify-content:space-between;padding:4px 0; border-bottom:1px solid rgba(255,255,255,0.06);">
+        <span>${w}</span><span style="color:var(--accent);font-weight:700;">${c}</span>
+      </div>`
+    ).join('') || '<div style="color:#555;padding:8px 0;">尚無資料</div>';
+
+    const empty = document.getElementById('wc-empty');
+    if (empty) empty.style.display = wcData.length > 0 ? 'none' : '';
+    drawWordCloud();
+  });
+
+  function drawWordCloud() {
+    const canvas = document.getElementById('wc-canvas');
+    if (!canvas || typeof WordCloud === 'undefined') return;
+    const rect = canvas.getBoundingClientRect();
+    if (rect.width < 10 || rect.height < 10) return;
+    canvas.width = rect.width;
+    canvas.height = rect.height;
+    if (wcData.length === 0) return;
+    const maxCount = wcData[0][1];
+    WordCloud(canvas, {
+      list: wcData.map(([w, c]) => [w, Math.max(18, Math.round((c / maxCount) * 76))]),
+      gridSize: 6,
+      weightFactor: 1,
+      fontFamily: '"Microsoft JhengHei", "Noto Sans TC", sans-serif',
+      color: () => COLORS[Math.floor(Math.random() * COLORS.length)],
+      backgroundColor: 'transparent',
+      rotateRatio: 0.3,
+      shuffle: true,
+    });
+  }
+</script>
+
+</body>
+</html>
